@@ -20,10 +20,10 @@
 
 ## What it does
 
-| | | |
-|:-:|:-:|:-:|
-| <img src="docs/img/koch.png" alt="Koch trainer screen" width="240"> | <img src="docs/img/send.png" alt="Send practice screen" width="240"> | <img src="docs/img/settings.png" alt="Settings screen" width="240"> |
-| **Koch trainer** | **Send practice** | **Settings** |
+| | | | |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/img/koch.png" alt="Koch trainer screen" width="200"> | <img src="docs/img/send.png" alt="Send practice screen" width="200"> | <img src="docs/img/settings.png" alt="Settings screen" width="200"> | <img src="docs/img/operator.png" alt="Operator screen with three save slots" width="200"> |
+| **Koch trainer** | **Send practice** | **Settings** | **Operators** |
 
 - **Koch trainer.** Hear a character at full speed and pick it from four
   choices. You start with two characters (`K` and `M`). Score 18 out of 20
@@ -35,6 +35,11 @@
 - **Settings.** Overall and character speed from 5 to 40 WPM (Farnsworth
   spacing when they differ), sidetone pitch from 400 to 1000 Hz, keyer
   mode, paddle reverse and Koch level.
+- **Operators.** Sign in with your callsign or name (up to 8 characters)
+  and your Koch level and settings are saved to the cartridge. There are
+  three slots, so a cartridge can be shared. Until someone signs in, the
+  title screen shows `OP: NONE` and nothing is saved; what you did before
+  signing in is kept when you do.
 
 ## Get the ROM
 
@@ -49,14 +54,20 @@ and run it:
 It is colour-only. An original Game Boy shows a "needs a Game Boy Color"
 message.
 
+Saves use battery-backed cartridge RAM (MBC5). Emulators keep it in a
+`.sav` file beside the ROM; a flash cartridge needs to support MBC5 saves,
+which nearly all do.
+
 ## Controls
 
 | Where | Control |
 |---|---|
-| Title menu | ▲ ▼ choose, A select |
+| Title menu | ▲ ▼ choose, A select (the last item is the operator) |
 | Koch | ◀ ▶ pick, A answer / next, SELECT repeat, START exit |
 | Send | B = dit, A = dah (reversible), SELECT clear, START exit |
 | Settings | ▲ ▼ choose, ◀ ▶ change, START or B done |
+| Operators | ▲ ▼ choose, A use or create, SELECT twice to erase, START or B back |
+| Name entry | ▲ ▼ letter (hold to repeat), A next, B rub out, START done, SELECT cancel |
 
 ## The title screen is the callsign
 
@@ -74,7 +85,6 @@ The tune is original and is written as code:
 
 ## Known limitations
 
-- **Nothing is saved.** Koch level and settings reset when you switch off.
 - **Multiple choice only.** There are no copy drills for groups, words or
   callsigns yet.
 - **External keys are untested.** The ROM has code for a straight key or a
@@ -127,7 +137,10 @@ src/core/     portable C, unit tested on the host
   iambic.*    paddle keyer, modes A/B
   decoder.*   adaptive hand-sent Morse decoder
   koch.*      Koch level progression and multiple choice
+  profile.*   operator profile and its save-slot format
 src/hw.*      timer interrupt, sidetone, input sources
+src/save.*    save slots in battery RAM
+src/operator.c  operator list and name entry
 src/ui.*      colour text UI
 src/title.*   title screen
 src/music.*   title music player
@@ -138,9 +151,10 @@ tools/        smoke test, screenshot maker, graphics and tune generators
 
 ## Roadmap
 
-- [ ] Save Koch level and settings to battery RAM
+- [x] Operator profiles saved to battery RAM
+- [ ] QSO practice, using the operator's callsign as "my call"
 - [ ] Per-character error stats, and extra practice on weak characters
-- [ ] Copy drills: five-character groups, callsigns, Q-codes, a QSO simulator
+- [ ] Copy drills: five-character groups, callsigns, Q-codes
 - [ ] Send-back mode: hear a character, key it back, get scored
 - [ ] Link-port straight key, tested on hardware
 - [ ] Paddle adapter firmware, and keying a real rig through it

@@ -8,6 +8,8 @@
 #include "hw.h"
 #include "ui.h"
 #include "title.h"
+#include "app.h"
+#include "save.h"
 #include "core/timing.h"
 #include "core/morse.h"
 #include "core/decoder.h"
@@ -16,17 +18,9 @@
 /* Note: GBDK's printf needs 8-bit values cast to 16-bit for %u. Single
  * characters go through putchar. */
 
-typedef struct {
-    uint8_t wpm;
-    uint8_t char_wpm;
-    uint16_t tone_hz;
-    uint8_t keymode;
-    uint8_t reverse;
-    uint8_t input;
-    uint8_t koch_level;
-} settings_t;
+profile_t S;
+uint8_t active_slot = SAVE_NONE;
 
-static settings_t S = {15, 20, 700, KEYMODE_IAMBIC_B, 0, INPUT_BUTTONS, KOCH_MIN};
 static timing_t T;
 
 static uint8_t prev_joy;
@@ -34,15 +28,21 @@ static uint8_t seeded;
 
 /* --- helpers ----------------------------------------------------------- */
 
-static void apply_settings(void)
+void apply_settings(void)
 {
     timing_compute(&T, S.wpm, S.char_wpm);
     hw_configure(&T, S.keymode, S.input, S.reverse);
     hw_set_tone_hz(S.tone_hz);
 }
 
+void autosave(void)
+{
+    if (active_slot != SAVE_NONE)
+        save_store(active_slot, &S);
+}
+
 /* Newly pressed buttons since last call. Call once per frame. */
-static uint8_t pressed(void)
+uint8_t pressed(void)
 {
     uint8_t j = hw_joy;
     uint8_t p = (uint8_t)(j & (uint8_t)~prev_joy);
@@ -57,14 +57,14 @@ static uint8_t rnd(void)
 
 /* --- main menu (on the title screen) ----------------------------------- */
 
-enum { MENU_KOCH, MENU_SEND, MENU_SETTINGS, MENU_COUNT };
+enum { MENU_KOCH, MENU_SEND, MENU_SETTINGS, MENU_OPERATOR, MENU_COUNT };
 
 static uint8_t screen_menu(void)
 {
     static uint8_t sel = 0;
     uint8_t p, frame = 0;
 
-    title_enter(sel);
+    title_enter(sel, active_slot != SAVE_NONE ? S.name : 0);
 
     for (;;) {
         vsync();
@@ -170,6 +170,7 @@ static void screen_koch(void)
 
         if (p & J_START) {
             S.koch_level = k.level;
+            autosave();
             hw_set_mode(HW_MODE_IDLE);
             return;
         }
@@ -203,6 +204,7 @@ static void screen_koch(void)
                     ui_text(0, 13, "LEVEL UP! NEW: ");
                     putchar(KOCH_ORDER[k.level - 1]);
                     S.koch_level = k.level;
+                    autosave();
                 }
                 koch_draw_header(&k);
                 ui_text(0, 7, "A:NEXT        ");
@@ -398,6 +400,7 @@ static void screen_settings(void)
         } while (!p);
         if (p & (J_START | J_B)) {
             apply_settings();
+            autosave();
             return;
         }
         if (p & J_UP)
@@ -424,6 +427,13 @@ void main(void)
             vsync();
     }
 
+    /* Carry on as whoever used the cartridge last. */
+    profile_defaults(&S);
+    save_init();
+    active_slot = save_last();
+    if (active_slot != SAVE_NONE && !save_load(active_slot, &S))
+        active_slot = SAVE_NONE;
+
     ui_init();
     DISPLAY_ON;
     SHOW_BKG;
@@ -435,6 +445,7 @@ void main(void)
         case MENU_KOCH: screen_koch(); break;
         case MENU_SEND: screen_send(); break;
         case MENU_SETTINGS: screen_settings(); break;
+        case MENU_OPERATOR: screen_operator(); break;
         }
     }
 }

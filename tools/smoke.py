@@ -148,23 +148,27 @@ def run_dmg(path, shots):
 
 
 def run(path, shots):
+    # start from a blank cartridge: PyBoy keeps battery RAM beside the ROM
+    if os.path.exists(path + ".ram"):
+        os.remove(path + ".ram")
     r = Rom(path, True, shots)
     tag = r.name
 
     # --- title screen and menu (PyBoy plays a ~1.5 s boot animation first)
-    r.expect(12, "> KOCH TRAINER", wait=300)
+    r.expect(11, "> KOCH TRAINER", wait=300)
     r.expect(6, "DE W3WIZ")
-    r.expect(14, "SEND PRACTICE")
-    r.expect(16, "SETTINGS")
+    r.expect(13, "SEND PRACTICE")
+    r.expect(15, "SETTINGS")
+    r.expect(17, "OP: NONE")  # blank cartridge RAM: nothing is saved yet
     r.tick(20)
     r.shot("1-title")
     colours = len(r.pb.screen.image.convert("RGB").getcolors(maxcolors=4096))
     check(colours >= 12, f"[{tag}] title screen shows only {colours} colours")
 
     # the paper tape scrolls
-    before = [r.tm.tile_identifier(x, 10) for x in range(20)]
+    before = [r.tm.tile_identifier(x, 9) for x in range(20)]
     r.tick(40)
-    after = [r.tm.tile_identifier(x, 10) for x in range(20)]
+    after = [r.tm.tile_identifier(x, 9) for x in range(20)]
     check(before != after, f"[{tag}] title tape is not moving")
 
     # title music: all channels routed, and something audible comes out
@@ -221,12 +225,12 @@ def run(path, shots):
     r.tap("a")
     r.expect(11, f"NO, IT WAS {target}")
     r.tap("start")
-    r.expect(12, "> KOCH TRAINER")
+    r.expect(11, "> KOCH TRAINER")
     r.tick(20)  # the menu takes input once the title is fully drawn
 
     # --- send practice: key SOS on the buttons --------------------------
     r.tap("down")
-    r.expect(14, "> SEND PRACTICE")
+    r.expect(13, "> SEND PRACTICE")
     r.tap("a")
     r.expect(0, "SEND  IAMBIC B")
     r.expect(1, "B=DIT  A=DAH")
@@ -251,7 +255,7 @@ def run(path, shots):
     r.tap("select")
     check(r.row(3).strip() == "", f"[{tag}] SELECT did not clear: {r.row(3)!r}")
     r.tap("start")
-    r.expect(14, "> SEND PRACTICE")
+    r.expect(13, "> SEND PRACTICE")
     r.tick(20)  # the menu takes input once the title is fully drawn
 
     # --- settings -------------------------------------------------------
@@ -275,7 +279,7 @@ def run(path, shots):
     r.expect(8, ">KEYER     STRAIGHT")
     r.shot("6-settings")
     r.tap("start")
-    r.expect(16, "> SETTINGS")
+    r.expect(15, "> SETTINGS")
     r.tick(20)  # the menu takes input once the title is fully drawn
 
     # --- straight key: tone follows the button --------------------------
@@ -288,7 +292,91 @@ def run(path, shots):
     check(len(m) == 1 and 10 <= m[0] <= 13, f"[{tag}] straight key marks: {m}")
     check(r.row(3)[0] in "ET", f"[{tag}] straight key decoded {r.row(3)!r}")
     r.tap("start")
-    r.expect(12, "KOCH TRAINER")
+    r.expect(13, "> SEND PRACTICE")
+    r.tick(20)
+
+    # --- operator: sign in as K1; what was done so far becomes K1's ------
+    def name_entry(ups, downs):
+        """Type two characters: `ups` presses of up, then `downs` of down."""
+        r.expect(0, "NEW OPERATOR")
+        r.tick(15)
+        for _ in range(ups):
+            r.tap("up")
+        r.tap("a")
+        for _ in range(downs):
+            r.tap("down")
+        r.tap("start")
+
+    r.tap("down")
+    r.tap("down")
+    r.expect(17, "> OP: NONE")
+    r.tap("a")
+    r.expect(0, "OPERATOR")
+    r.tick(15)  # input is read once the screen is fully drawn
+    for y in (4, 6, 8):
+        r.expect(y, "(EMPTY)")
+    r.shot("7-operators-empty")
+    r.tap("a")
+    r.expect(0, "NEW OPERATOR")
+    r.tick(15)
+    r.tap("start")                    # an empty name is refused
+    r.expect(9, "ENTER A NAME FIRST")
+    name_entry(11, 11)                # K is 11 up from blank, 1 is 11 down
+    r.expect(17, "OP: K1", wait=120)
+    r.tick(20)
+    r.shot("8-title-signed-in")
+
+    # --- power off and on: K1, their level and settings are still there --
+    r.pb.stop(save=True)
+    r = Rom(path, True, shots)
+    r.expect(17, "OP: K1", wait=300)
+    r.tick(20)
+    r.tap("down")
+    r.tap("down")
+    r.tap("a")
+    r.expect(0, "SETTINGS")
+    r.expect(2, "WPM       21")
+    r.expect(8, "KEYER     STRAIGHT")
+    r.expect(14, "KOCH LVL  3")
+    r.tap("start")
+    r.expect(15, "> SETTINGS")
+    r.tick(20)
+
+    # --- a second operator starts from the defaults, not K1's level ------
+    r.tap("down")
+    r.tap("a")
+    r.expect(4, ">1 K1")
+    r.expect(4, "LVL 3")
+    r.tick(15)
+    r.tap("down")
+    r.tap("a")
+    name_entry(1, 37)                 # "AB": the list has 39 characters, B is 37 back
+    r.expect(17, "OP: AB", wait=120)
+    r.tick(20)
+    r.tap("a")
+    r.expect(0, "OPERATOR")
+    r.tick(15)  # input is read once the screen is fully drawn
+    r.expect(4, "1 K1")
+    r.expect(6, ">2 AB")
+    r.expect(6, "LVL 2")
+    r.shot("9-operators")
+
+    # --- erase needs SELECT twice; the erased operator is signed out -----
+    r.tap("select")
+    r.expect(11, "SELECT AGAIN: ERASE")
+    r.expect(6, ">2 AB")
+    r.tap("select")
+    r.expect(6, ">2 (EMPTY)")
+    r.tap("start")
+    r.expect(17, "OP: NONE", wait=120)
+    r.tick(20)
+
+    # --- switch back to K1 ----------------------------------------------
+    r.tap("a")
+    r.expect(4, ">1 K1")
+    r.tick(15)
+    r.tap("a")
+    r.expect(17, "OP: K1", wait=120)
 
     r.pb.stop(save=False)
     print(f"[{tag}] ok")
@@ -302,6 +390,8 @@ def main():
         os.makedirs(shots, exist_ok=True)
     run(sys.argv[1], shots)
     run_dmg(sys.argv[1], shots)
+    if os.path.exists(sys.argv[1] + ".ram"):
+        os.remove(sys.argv[1] + ".ram")
     print("smoke test passed")
 
 

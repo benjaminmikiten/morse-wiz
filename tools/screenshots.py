@@ -3,7 +3,8 @@
 
     python tools/screenshots.py build/morse-wiz.gbc docs/img
 
-Writes title.gif (animated) and koch.png, send.png, settings.png.
+Writes title.gif (animated) and koch.png, send.png, settings.png,
+operator.png.
 Run it in the build container: `make docker-screenshots`.
 """
 import os
@@ -19,6 +20,8 @@ def main():
         sys.exit(__doc__)
     rom, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
+    if os.path.exists(rom + ".ram"):  # start from a blank cartridge
+        os.remove(rom + ".ram")
     pb = PyBoy(rom, window="null", cgb=True, sound_emulated=True)
     tm = pb.tilemap_background
 
@@ -42,8 +45,29 @@ def main():
         if not limit:
             sys.exit(f"never saw {text!r} on row {y}")
 
+    # sign in as W3WIZ so the title shows an operator
+    charset = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-"
+    wait_for(11, "> KOCH TRAINER")
+    pb.tick(30, True)
+    tap("up")                       # wraps round to the operator item
+    tap("a", wait=30)
+    tap("a", wait=30)               # slot 1 is empty: new operator
+    for n, c in enumerate("W3WIZ"):
+        steps = charset.index(c)
+        button, count = ("up", steps) if steps <= len(charset) // 2 else ("down", len(charset) - steps)
+        for _ in range(count):
+            tap(button, hold=3, wait=3)
+        if n < 4:
+            tap("a")
+    tap("start", wait=40)
+    wait_for(17, "OP: W3WIZ")
+    tap("a", wait=30)               # back into the operator list for a picture
+    frame().save(os.path.join(out, "operator.png"))
+    tap("start", wait=40)
+    tap("down")                     # cursor back to the Koch trainer
+
     # title: 6 seconds at 20 frames per second, starting as the band comes in
-    wait_for(12, "> KOCH TRAINER")
+    wait_for(11, "> KOCH TRAINER")
     pb.tick(60 * 12, True)
     frames = []
     for _ in range(120):
@@ -52,11 +76,16 @@ def main():
     frames[0].save(os.path.join(out, "title.gif"), save_all=True,
                    append_images=frames[1:], duration=50, loop=0, optimize=True)
 
-    # Koch: answer the first question
+    # Koch: answer until one is right (the first choice is a guess)
     tap("a", hold=2, wait=120)
-    wait_for(7, "WHAT WAS THAT?")
-    tap("a")
-    wait_for(7, "A:NEXT")
+    for _ in range(20):
+        wait_for(7, "WHAT WAS THAT?")
+        pb.tick(90, True)
+        tap("a")
+        wait_for(7, "A:NEXT")
+        if "CORRECT" in row(11):
+            break
+        tap("a")
     frame().save(os.path.join(out, "koch.png"))
     tap("start", wait=40)
 
@@ -91,6 +120,8 @@ def main():
     tap("down")
     frame().save(os.path.join(out, "settings.png"))
     pb.stop(save=False)
+    if os.path.exists(rom + ".ram"):
+        os.remove(rom + ".ram")
     print("wrote", ", ".join(sorted(os.listdir(out))))
 
 

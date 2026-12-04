@@ -5,9 +5,9 @@ ROM_NAME  := morse-wiz
 ROM       := build/$(ROM_NAME).gbc
 
 # -Wm-yC: Game Boy Color only (a DMG shows a "needs a GBC" message).
-# MBC5+RAM+battery (-Wl-yt0x1B -Wl-ya1) gets added once saving lands.
 CFLAGS    := -Isrc -Isrc/core
-LDFLAGS   := -Wm-yC -Wm-yn"MORSEWIZ"
+# -Wl-yt0x1B -Wl-ya1: MBC5 + 8 KiB battery-backed RAM, for the save slots.
+LDFLAGS   := -Wm-yC -Wm-yn"MORSEWIZ" -Wl-yt0x1B -Wl-yo2 -Wl-ya1
 
 SRCS      := $(wildcard src/*.c src/core/*.c)
 OBJS      := $(patsubst src/%.c,build/%.o,$(SRCS))

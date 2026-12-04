@@ -18,10 +18,11 @@ enum { PAL_SKY, PAL_LOGO1, PAL_LOGO2, PAL_LOGO3, PAL_LOGO4, PAL_MENU, PAL_TAPE, 
 #define LOGO_ROW 1u
 #define LOGO_ROWS 8u
 #define CALL_ROW 6u
-#define TAPE_ROW 10u
-#define MENU_ROW 12u
+#define TAPE_ROW 9u
+#define MENU_ROW 11u
 
-static const char *const items[TITLE_ITEMS] = {"KOCH TRAINER", "SEND PRACTICE", "SETTINGS"};
+/* The last item, the operator, shows who is signed in instead. */
+static const char *const items[TITLE_ITEMS - 1u] = {"KOCH TRAINER", "SEND PRACTICE", "SETTINGS"};
 
 /* --- paper tape -------------------------------------------------------- */
 
@@ -81,10 +82,10 @@ static void tape_draw(void)
 
 /* x, y (screen pixels), tile, sprite palette */
 static const uint8_t stars[N_STARS][4] = {
-    /* top row, beside MORSE, beside WIZ, around the tape */
+    /* top row, beside MORSE, beside WIZ, below the tape */
     {10, 1, 1, 0},  {74, 0, 2, 1},  {150, 1, 0, 1},  {134, 14, 1, 0},
     {148, 28, 2, 1}, {22, 39, 0, 0}, {40, 58, 2, 1},  {60, 40, 1, 1},
-    {30, 73, 2, 0},  {120, 72, 1, 1}, {72, 89, 2, 1}, {150, 88, 1, 0},
+    {22, 82, 2, 0},  {122, 81, 1, 1}, {150, 97, 2, 1}, {10, 113, 1, 0},
 };
 
 static void stars_init(void)
@@ -115,7 +116,7 @@ void title_select(uint8_t sel)
     }
 }
 
-void title_enter(uint8_t sel)
+void title_enter(uint8_t sel, const char *op)
 {
     uint8_t i;
 
@@ -139,8 +140,10 @@ void title_enter(uint8_t sel)
      * WIZ. It borrows that row's logo palette, so it flashes with the logo. */
     ui_paint(1, CALL_ROW, 8u, 1u, PAL_LOGO3);
     ui_text(1, CALL_ROW, "DE W3WIZ");
-    for (i = 0; i < TITLE_ITEMS; i++)
+    for (i = 0; i < TITLE_ITEMS - 1u; i++)
         ui_text(4, (uint8_t)(MENU_ROW + i * 2u), items[i]);
+    gotoxy(4, (uint8_t)(MENU_ROW + (TITLE_ITEMS - 1u) * 2u));
+    printf("OP: %s", op ? op : "NONE");
     title_select(sel);
 
     tape_build();
