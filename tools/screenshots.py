@@ -3,8 +3,8 @@
 
     python tools/screenshots.py build/morse-wiz.gbc docs/img
 
-Writes title.gif (animated) and koch.png, send.png, settings.png,
-operator.png.
+Writes title.gif (animated) and koch.png, copy.png, sendback.png, send.png,
+settings.png, operator.png.
 Run it in the build container: `make docker-screenshots`.
 """
 import os
@@ -66,6 +66,18 @@ def main():
     tap("start", wait=40)
     tap("down")                     # cursor back to the Koch trainer
 
+    # raise the Koch level so the screens show a decent set of characters
+    for _ in range(4):
+        tap("down")
+    tap("a", wait=30)
+    for _ in range(6):
+        tap("down")
+    for _ in range(10):
+        tap("right")
+    tap("start", wait=40)
+    for _ in range(4):
+        tap("up")
+
     # title: 6 seconds at 20 frames per second, starting as the band comes in
     wait_for(11, "> KOCH TRAINER")
     pb.tick(60 * 12, True)
@@ -89,16 +101,37 @@ def main():
     frame().save(os.path.join(out, "koch.png"))
     tap("start", wait=40)
 
+    dit, dah, gap = 3, 11, 4          # 60 ms dit at 20 WPM, in frames
+
+    # copy drill: two of the three characters entered
+    tap("down")
+    tap("a", hold=2, wait=30)
+    wait_for(2, "COPY WHAT YOU HEAR")
+    pb.tick(240, True)
+    tap("a")
+    for _ in range(4):
+        tap("right")
+    tap("a")
+    tap("down")
+    frame().save(os.path.join(out, "copy.png"))
+    tap("start", wait=40)
+
+    # send-back: the first character keyed back
+    tap("down")
+    tap("a", hold=2, wait=30)
+    wait_for(4, "NOW SEND IT", limit=900)
+    for e in "-.-":
+        pb.button_press("a" if e == "-" else "b")
+        pb.tick(dah - 1 if e == "-" else dit, True)
+        pb.button_release("a" if e == "-" else "b")
+        pb.tick(gap, True)
+    pb.tick(14, True)
+    frame().save(os.path.join(out, "sendback.png"))
+    tap("start", wait=40)
+
     # send practice: key "CQ" on the buttons, catch the last dah with the lamp lit
     tap("down")
     tap("a", wait=30)
-
-    def element(button, frames_held):
-        pb.button_press(button)
-        pb.tick(frames_held, True)
-        pb.button_release(button)
-
-    dit, dah, gap = 3, 11, 4          # 60 ms dit at 20 WPM, in frames
     for letter in ("-.-.", "--.-"):
         for n, e in enumerate(letter):
             last = letter == "--.-" and n == 3

@@ -8,6 +8,7 @@
 #include "iambic.h"
 #include "decoder.h"
 #include "koch.h"
+#include "drill.h"
 #include "keys.h"
 #include "profile.h"
 
@@ -377,6 +378,45 @@ static void test_koch(void)
     }
 }
 
+static uint8_t seq_i;
+static uint8_t seq_rnd(void)
+{
+    return (uint8_t)(seq_i++ * 37u + 11u);
+}
+
+static void test_drill(void)
+{
+    char g[DRILL_LEN_MAX + 2];
+    int level, len, i;
+
+    /* groups: the right length, terminated, only characters from the set */
+    for (level = KOCH_MIN; level <= koch_max(); level++) {
+        for (len = DRILL_LEN_MIN; len <= DRILL_LEN_MAX; len++) {
+            memset(g, '#', sizeof g);
+            drill_group((uint8_t)level, (uint8_t)len, g, seq_rnd);
+            CHECK(strlen(g) == (size_t)len);
+            for (i = 0; i < len; i++) {
+                const char *at = strchr(KOCH_ORDER, g[i]);
+                CHECK(at && at - KOCH_ORDER < level);
+            }
+            CHECK(g[len + 1] == '#'); /* nothing written past the terminator */
+        }
+    }
+    /* a length out of range is clamped */
+    drill_group(5, 9, g, seq_rnd);
+    CHECK(strlen(g) == DRILL_LEN_MAX);
+    drill_group(5, 0, g, seq_rnd);
+    CHECK(strlen(g) == DRILL_LEN_MIN);
+
+    /* scoring is position by position; a short answer misses the rest */
+    CHECK(drill_score("KMURE", "KMURE", 5) == 5);
+    CHECK(drill_score("KMURE", "KMXRE", 5) == 4);
+    CHECK(drill_score("KMURE", "MKURE", 5) == 3);
+    CHECK(drill_score("KMURE", "KM", 5) == 2);
+    CHECK(drill_score("KMURE", "", 5) == 0);
+    CHECK(drill_score("KMURE", "KMUXX", 3) == 3);
+}
+
 static void test_profile(void)
 {
     profile_t p, q;
@@ -404,6 +444,7 @@ static void test_profile(void)
     profile_defaults(&p);
     CHECK(p.wpm == 15 && p.char_wpm == 20 && p.tone_hz == 700);
     CHECK(p.keymode == KEYMODE_IAMBIC_B && p.koch_level == KOCH_MIN);
+    CHECK(p.group_len == DRILL_LEN_DEFAULT);
     strcpy(p.name, "W3WIZ");
     p.wpm = 18;
     p.char_wpm = 25;
@@ -412,6 +453,7 @@ static void test_profile(void)
     p.reverse = 1;
     p.input = INPUT_LINK_STRAIGHT;
     p.koch_level = 17;
+    p.group_len = 5;
     profile_pack(&p, slot);
     memset(&q, 0xEE, sizeof q);
     CHECK(profile_unpack(&q, slot) == 1);
@@ -419,6 +461,7 @@ static void test_profile(void)
     CHECK(q.wpm == 18 && q.char_wpm == 25 && q.tone_hz == 850);
     CHECK(q.keymode == KEYMODE_STRAIGHT && q.reverse == 1);
     CHECK(q.input == INPUT_LINK_STRAIGHT && q.koch_level == 17);
+    CHECK(q.group_len == 5);
 
     /* a full-length name has no terminator in the slot */
     strcpy(p.name, "ABCDEFGH");
@@ -441,6 +484,14 @@ static void test_profile(void)
         slot[i] ^= 0x10;
     }
     CHECK(profile_unpack(&q, slot) == 1);
+
+    /* a save from before the drills has 0 for the group length */
+    p.group_len = 0;
+    profile_pack(&p, slot);
+    CHECK(profile_unpack(&q, slot) == 1 && q.group_len == DRILL_LEN_DEFAULT);
+    p.group_len = 9;
+    profile_pack(&p, slot);
+    CHECK(profile_unpack(&q, slot) == 1 && q.group_len == DRILL_LEN_MAX);
 
     /* out-of-range settings that still check out are clamped */
     p.wpm = 99;
@@ -467,6 +518,7 @@ int main(void)
     test_decoder_glitch_and_unknown();
     test_iambic();
     test_koch();
+    test_drill();
     test_profile();
 
     if (failures) {

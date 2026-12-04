@@ -23,6 +23,7 @@ typedef struct {
     uint8_t reverse;
     uint8_t input;
     uint8_t koch_level;
+    uint8_t group_len; /* characters per group in the drills */
 } profile_t;
 
 /* Default settings, with an empty name. */

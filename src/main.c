@@ -14,6 +14,7 @@
 #include "core/morse.h"
 #include "core/decoder.h"
 #include "core/koch.h"
+#include "core/drill.h"
 
 /* Note: GBDK's printf needs 8-bit values cast to 16-bit for %u. Single
  * characters go through putchar. */
@@ -21,7 +22,7 @@
 profile_t S;
 uint8_t active_slot = SAVE_NONE;
 
-static timing_t T;
+timing_t T;
 
 static uint8_t prev_joy;
 static uint8_t seeded;
@@ -50,14 +51,14 @@ uint8_t pressed(void)
     return p;
 }
 
-static uint8_t rnd(void)
+uint8_t rnd(void)
 {
     return (uint8_t)rand();
 }
 
 /* --- main menu (on the title screen) ----------------------------------- */
 
-enum { MENU_KOCH, MENU_SEND, MENU_SETTINGS, MENU_OPERATOR, MENU_COUNT };
+enum { MENU_KOCH, MENU_COPY, MENU_SENDBACK, MENU_SEND, MENU_SETTINGS, MENU_OPERATOR, MENU_COUNT };
 
 static uint8_t screen_menu(void)
 {
@@ -311,7 +312,7 @@ static void screen_send(void)
 
 /* --- settings ---------------------------------------------------------- */
 
-enum { SET_WPM, SET_CWPM, SET_TONE, SET_KEYER, SET_PADDLE, SET_INPUT, SET_KOCH, SET_COUNT };
+enum { SET_WPM, SET_CWPM, SET_TONE, SET_KEYER, SET_PADDLE, SET_INPUT, SET_KOCH, SET_GROUP, SET_COUNT };
 
 #define SET_ROW(i) ((uint8_t)(2 + (i) * 2))
 
@@ -336,6 +337,7 @@ static void settings_draw_value(uint8_t i)
     case SET_PADDLE: printf("%s", S.reverse ? "REVERSE" : "NORMAL"); break;
     case SET_INPUT: printf("%s", in[S.input]); break;
     case SET_KOCH: printf("%u", (uint16_t)S.koch_level); break;
+    case SET_GROUP: printf("%u", (uint16_t)S.group_len); break;
     }
 }
 
@@ -369,13 +371,17 @@ static void settings_change(uint8_t i, int8_t dir)
         if (dir > 0 && S.koch_level < koch_max()) S.koch_level++;
         if (dir < 0 && S.koch_level > KOCH_MIN) S.koch_level--;
         break;
+    case SET_GROUP:
+        if (dir > 0 && S.group_len < DRILL_LEN_MAX) S.group_len++;
+        if (dir < 0 && S.group_len > DRILL_LEN_MIN) S.group_len--;
+        break;
     }
     settings_draw_value(i);
 }
 
 static void screen_settings(void)
 {
-    static const char *const labels[SET_COUNT] = {"WPM", "CHAR WPM", "TONE", "KEYER", "PADDLE", "INPUT", "KOCH LVL"};
+    static const char *const labels[SET_COUNT] = {"WPM", "CHAR WPM", "TONE", "KEYER", "PADDLE", "INPUT", "KOCH LVL", "GROUP LEN"};
     static uint8_t sel = 0;
     uint8_t i, p;
 
@@ -443,6 +449,8 @@ void main(void)
     for (;;) {
         switch (screen_menu()) {
         case MENU_KOCH: screen_koch(); break;
+        case MENU_COPY: screen_copy(); break;
+        case MENU_SENDBACK: screen_sendback(); break;
         case MENU_SEND: screen_send(); break;
         case MENU_SETTINGS: screen_settings(); break;
         case MENU_OPERATOR: screen_operator(); break;

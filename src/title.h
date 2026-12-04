@@ -7,7 +7,7 @@
  * menu underneath. main.c owns the input loop and calls title_frame() once
  * per frame to keep it all moving. */
 
-#define TITLE_ITEMS 4u
+#define TITLE_ITEMS 6u
 
 /* Draw everything and start the music. `op` is the operator's name, or
  * NULL when nobody is signed in (so nothing is being saved). */
