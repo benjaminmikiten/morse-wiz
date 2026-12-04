@@ -108,7 +108,13 @@ run `make`, `make test` and `make smoke` directly. The smoke test needs
 `pip install pyboy pillow`.
 
 Every push builds the ROM in GitHub Actions and uploads it as the
-`morse-wiz-rom` artifact. Pushing a `v*` tag publishes a release.
+`morse-wiz-rom` artifact.
+
+Releases are cut by [release-please](https://github.com/googleapis/release-please).
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
+`fix:` bumps the patch version, `feat:` the minor, and `feat!:` the major.
+Each merge to `main` updates a standing release pull request with the next
+version and changelog; merging it tags the release and attaches the ROM.
 
 ## How it works
 
