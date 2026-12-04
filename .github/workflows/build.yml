@@ -3,7 +3,6 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -35,18 +34,33 @@ jobs:
           name: smoke-screenshots
           path: build/smoke/
 
+  # On main, release-please keeps a "release vX.Y.Z" pull request up to
+  # date from the Conventional Commit messages. Merging that pull request
+  # creates the tag and the GitHub release; the ROM built above is then
+  # attached here, because a tag made by the workflow token does not
+  # start another workflow run.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: rom
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
       - uses: actions/download-artifact@v4
+        if: steps.rp.outputs.release_created == 'true'
         with:
           name: morse-wiz-rom
-      - name: Publish release
+
+      - name: Attach ROM to the release
+        if: steps.rp.outputs.release_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" morse-wiz.gbc --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+          TAG: ${{ steps.rp.outputs.tag_name }}
+        run: gh release upload "$TAG" morse-wiz.gbc --repo "$GITHUB_REPOSITORY" --clobber
