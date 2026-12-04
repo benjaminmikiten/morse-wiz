@@ -21,8 +21,11 @@ enum { PAL_SKY, PAL_LOGO1, PAL_LOGO2, PAL_LOGO3, PAL_LOGO4, PAL_MENU, PAL_TAPE, 
 #define TAPE_ROW 9u
 #define MENU_ROW 11u
 
+/* The operator sits apart from the rest, on the bottom row. */
+#define ITEM_ROW(i) ((uint8_t)((i) < TITLE_ITEMS - 1u ? MENU_ROW + (i) : 17u))
+
 /* The last item, the operator, shows who is signed in instead. */
-static const char *const items[TITLE_ITEMS - 1u] = {"KOCH TRAINER", "SEND PRACTICE", "SETTINGS"};
+static const char *const items[TITLE_ITEMS - 1u] = {"KOCH TRAINER", "COPY DRILL", "SEND BACK", "SEND PRACTICE", "SETTINGS"};
 
 /* --- paper tape -------------------------------------------------------- */
 
@@ -109,7 +112,7 @@ void title_select(uint8_t sel)
 {
     uint8_t i, y;
     for (i = 0; i < TITLE_ITEMS; i++) {
-        y = (uint8_t)(MENU_ROW + i * 2u);
+        y = ITEM_ROW(i);
         ui_paint(0, y, 20u, 1u, i == sel ? PAL_SELECTED : PAL_MENU);
         gotoxy(2, y);
         putchar(i == sel ? '>' : ' ');
@@ -141,8 +144,8 @@ void title_enter(uint8_t sel, const char *op)
     ui_paint(1, CALL_ROW, 8u, 1u, PAL_LOGO3);
     ui_text(1, CALL_ROW, "DE W3WIZ");
     for (i = 0; i < TITLE_ITEMS - 1u; i++)
-        ui_text(4, (uint8_t)(MENU_ROW + i * 2u), items[i]);
-    gotoxy(4, (uint8_t)(MENU_ROW + (TITLE_ITEMS - 1u) * 2u));
+        ui_text(4, ITEM_ROW(i), items[i]);
+    gotoxy(4, ITEM_ROW(TITLE_ITEMS - 1u));
     printf("OP: %s", op ? op : "NONE");
     title_select(sel);
 

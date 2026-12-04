@@ -1,6 +1,7 @@
 #include "profile.h"
 #include "keys.h"
 #include "koch.h"
+#include "drill.h"
 #include "timing.h"
 
 /* Slot layout (PROFILE_SIZE bytes):
@@ -11,7 +12,8 @@
  *   12-13  tone_hz (low byte first)
  *   14     keymode       15  reverse
  *   16     input         17  koch_level
- *   18-29  reserved, zero
+ *   18     group_len (0 in saves from before the drills: the default)
+ *   19-29  reserved, zero
  *   30-31  checksum of bytes 0-29 (low byte first)
  */
 #define SLOT_USED 0xA5u
@@ -34,6 +36,7 @@ void profile_defaults(profile_t *p)
     p->reverse = 0;
     p->input = INPUT_BUTTONS;
     p->koch_level = KOCH_MIN;
+    p->group_len = DRILL_LEN_DEFAULT;
 }
 
 static uint8_t allowed(char c)
@@ -92,6 +95,7 @@ void profile_pack(const profile_t *p, uint8_t out[PROFILE_SIZE])
     out[15] = p->reverse;
     out[16] = p->input;
     out[17] = p->koch_level;
+    out[18] = p->group_len;
     sum = checksum(out);
     out[OFF_SUM] = (uint8_t)sum;
     out[OFF_SUM + 1u] = (uint8_t)(sum >> 8);
@@ -135,5 +139,6 @@ uint8_t profile_unpack(profile_t *p, const uint8_t in[PROFILE_SIZE])
     p->reverse = in[15] ? 1 : 0;
     p->input = in[16] < INPUT_COUNT ? in[16] : INPUT_BUTTONS;
     p->koch_level = clamp(in[17], KOCH_MIN, koch_max());
+    p->group_len = in[18] ? clamp(in[18], DRILL_LEN_MIN, DRILL_LEN_MAX) : DRILL_LEN_DEFAULT;
     return 1;
 }

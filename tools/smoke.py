@@ -19,6 +19,7 @@ from pyboy import PyBoy
 NR51 = 0xFF25
 FRAME_MS = 1000.0 / 59.73
 MORSE = {"K": "-.-", "M": "--", "U": "..-"}
+SET = "KMU"  # the Koch set at level 3, in grid order
 
 
 class Rom:
@@ -157,7 +158,9 @@ def run(path, shots):
     # --- title screen and menu (PyBoy plays a ~1.5 s boot animation first)
     r.expect(11, "> KOCH TRAINER", wait=300)
     r.expect(6, "DE W3WIZ")
-    r.expect(13, "SEND PRACTICE")
+    r.expect(12, "COPY DRILL")
+    r.expect(13, "SEND BACK")
+    r.expect(14, "SEND PRACTICE")
     r.expect(15, "SETTINGS")
     r.expect(17, "OP: NONE")  # blank cartridge RAM: nothing is saved yet
     r.tick(20)
@@ -228,9 +231,119 @@ def run(path, shots):
     r.expect(11, "> KOCH TRAINER")
     r.tick(20)  # the menu takes input once the title is fully drawn
 
+    # --- copy drill: hear a group of three, pick it from the grid -------
+    def hear_group():
+        out = ""
+        for _ in range(3):
+            heard = r.hear_char(60)
+            c = next((c for c, p in MORSE.items() if p == heard), None)
+            check(c is not None, f"[{tag}] group so far {out!r}, then heard {heard!r}")
+            out += c
+        return out
+
+    def start():  # short press: playback starts as soon as the screen is up
+        r.pb.button_press("a")
+        r.tick(2)
+        r.pb.button_release("a")
+
+    cursor = 0
+
+    def pick(c):
+        nonlocal cursor
+        while cursor != SET.index(c):
+            step = "right" if SET.index(c) > cursor else "left"
+            r.tap(step)
+            cursor += 1 if step == "right" else -1
+        r.tap("a")
+
+    r.tap("down")
+    r.expect(12, "> COPY DRILL")
+    start()
+    group = hear_group()
+    r.expect(0, "COPY  LVL 3  20 WPM")
+    r.expect(2, "COPY WHAT YOU HEAR")
+    r.expect(4, "_ _ _")
+    r.expect(9, ">K M U")
+    r.shot("4b-copy-question")
+    pick(group[0])
+    pick(group[1])
+    r.expect(4, f"{group[0]} {group[1]} _")
+    r.tap("b")                        # rub out, then enter it again
+    r.expect(4, f"{group[0]} _ _")
+    pick(group[1])
+    pick(group[2])
+    r.expect(2, "CORRECT!  A:NEXT")
+    r.expect(7, "SCORE 3/3")
+    r.shot("4c-copy-correct")
+    start()
+    group = hear_group()
+    wrong = next(c for c in SET if c != group[0])
+    pick(wrong)
+    pick(group[1])
+    pick(group[2])
+    r.expect(2, "2 OF 3 RIGHT")
+    r.expect(4, f"{wrong} {group[1]} {group[2]}")
+    r.expect(5, " ".join(group))      # the answer, under what was entered
+    r.expect(7, "SCORE 5/6")
+    r.shot("4d-copy-wrong")
+    r.tap("start")
+    r.expect(12, "> COPY DRILL")
+    r.tick(20)
+
+    # --- send-back: hear a group, key it back on the paddles -------------
+    def key(text):
+        """Iambic keying, one element per press (60 ms dit = 3.6 frames)."""
+        for c in text:
+            for e in MORSE.get(c, c):
+                r.pb.button_press("a" if e == "-" else "b")
+                r.tick(10 if e == "-" else 3)
+                r.pb.button_release("a" if e == "-" else "b")
+                r.tick(4)
+            r.tick(12)
+
+    r.tap("down")
+    r.expect(13, "> SEND BACK")
+    start()
+    group = hear_group()
+    r.expect(0, "SEND BACK")
+    r.expect(4, "NOW SEND IT", wait=120)
+    r.expect(6, "_ _ _")
+    r.shot("4e-sendback-question")
+    key(group)
+    r.expect(4, "CORRECT!", wait=60)
+    r.expect(6, " ".join(group))
+    r.expect(11, "SCORE 1/1")
+    r.shot("4f-sendback-correct")
+
+    # a wrong attempt plays the same group again; the third shows the answer
+    group = hear_group()
+    for attempt in (1, 2, 3):
+        r.expect(4, "NOW SEND IT", wait=120)
+        key("...")                    # E E E: not in the set, always wrong
+        if attempt < 3:
+            r.expect(4, "NOT QUITE. AGAIN:", wait=60)
+            r.expect(6, "E E E")
+            again = hear_group()
+            check(again == group, f"[{tag}] retry played {again!r}, not {group!r}")
+        else:
+            r.expect(4, "IT WAS:", wait=60)
+            r.expect(8, " ".join(group))
+    r.expect(11, f"SCORE 1/4")
+    r.shot("4g-sendback-answer")
+
+    # sending too few characters ends the attempt after a pause
+    hear_group()
+    r.expect(4, "NOW SEND IT", wait=120)
+    key(".")
+    r.expect(4, "NOT QUITE. AGAIN:", wait=240)
+    r.expect(6, "E _ _")
+    r.tap("start")
+    r.expect(13, "> SEND BACK")
+    r.tick(20)
+
     # --- send practice: key SOS on the buttons --------------------------
     r.tap("down")
-    r.expect(13, "> SEND PRACTICE")
+    r.expect(14, "> SEND PRACTICE")
     r.tap("a")
     r.expect(0, "SEND  IAMBIC B")
     r.expect(1, "B=DIT  A=DAH")
@@ -255,7 +368,7 @@ def run(path, shots):
     r.tap("select")
     check(r.row(3).strip() == "", f"[{tag}] SELECT did not clear: {r.row(3)!r}")
     r.tap("start")
-    r.expect(13, "> SEND PRACTICE")
+    r.expect(14, "> SEND PRACTICE")
     r.tick(20)  # the menu takes input once the title is fully drawn
 
     # --- settings -------------------------------------------------------
@@ -269,6 +382,7 @@ def run(path, shots):
     r.expect(10, "PADDLE    NORMAL")
     r.expect(12, "INPUT     BUTTONS")
     r.expect(14, "KOCH LVL  3")
+    r.expect(16, "GROUP LEN 3")
     for _ in range(6):  # WPM 15 -> 21 drags CHAR WPM up with it
         r.tap("right")
     r.expect(2, "WPM       21")
@@ -292,7 +406,7 @@ def run(path, shots):
     check(len(m) == 1 and 10 <= m[0] <= 13, f"[{tag}] straight key marks: {m}")
     check(r.row(3)[0] in "ET", f"[{tag}] straight key decoded {r.row(3)!r}")
     r.tap("start")
-    r.expect(13, "> SEND PRACTICE")
+    r.expect(14, "> SEND PRACTICE")
     r.tick(20)
 
     # --- operator: sign in as K1; what was done so far becomes K1's ------
@@ -331,8 +445,8 @@ def run(path, shots):
     r = Rom(path, True, shots)
     r.expect(17, "OP: K1", wait=300)
     r.tick(20)
-    r.tap("down")
-    r.tap("down")
+    for _ in range(4):
+        r.tap("down")
     r.tap("a")
     r.expect(0, "SETTINGS")
     r.expect(2, "WPM       21")

@@ -20,21 +20,28 @@
 
 ## What it does
 
-| | | | |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/img/koch.png" alt="Koch trainer screen" width="200"> | <img src="docs/img/send.png" alt="Send practice screen" width="200"> | <img src="docs/img/settings.png" alt="Settings screen" width="200"> | <img src="docs/img/operator.png" alt="Operator screen with three save slots" width="200"> |
-| **Koch trainer** | **Send practice** | **Settings** | **Operators** |
+| | | |
+|:-:|:-:|:-:|
+| <img src="docs/img/koch.png" alt="Koch trainer screen" width="200"> | <img src="docs/img/copy.png" alt="Copy drill screen" width="200"> | <img src="docs/img/sendback.png" alt="Send-back screen" width="200"> |
+| **Koch trainer** | **Copy drill** | **Send back** |
+| <img src="docs/img/send.png" alt="Send practice screen" width="200"> | <img src="docs/img/settings.png" alt="Settings screen" width="200"> | <img src="docs/img/operator.png" alt="Operator screen with three save slots" width="200"> |
+| **Send practice** | **Settings** | **Operators** |
 
 - **Koch trainer.** Hear a character at full speed and pick it from four
   choices. You start with two characters (`K` and `M`). Score 18 out of 20
   and the next one unlocks, in the same order [LCWO](https://lcwo.net/)
   uses, up to all 41 letters, digits and punctuation marks.
+- **Copy drill.** Hear a group of one to five characters from your Koch
+  set and enter it from an on-screen grid. Each character is marked right
+  or wrong, and a running score counts characters copied.
+- **Send back.** Hear a group, then key it back on the paddle. A wrong
+  attempt plays the same group again; after three, the answer is shown.
 - **Send practice.** The A and B buttons are a paddle. An iambic keyer
   (mode A or B) or a straight key turns them into clean Morse, and an
   adaptive decoder shows what you actually sent, with your speed.
 - **Settings.** Overall and character speed from 5 to 40 WPM (Farnsworth
   spacing when they differ), sidetone pitch from 400 to 1000 Hz, keyer
-  mode, paddle reverse and Koch level.
+  mode, paddle reverse, Koch level and the group length for the drills.
 - **Operators.** Sign in with your callsign or name (up to 8 characters)
   and your Koch level and settings are saved to the cartridge. There are
   three slots, so a cartridge can be shared. Until someone signs in, the
@@ -64,6 +71,8 @@ which nearly all do.
 |---|---|
 | Title menu | ▲ ▼ choose, A select (the last item is the operator) |
 | Koch | ◀ ▶ pick, A answer / next, SELECT repeat, START exit |
+| Copy drill | ◀ ▶ ▲ ▼ move, A pick / next, B rub out, SELECT repeat, START exit |
+| Send back | B = dit, A = dah (reversible), SELECT repeat, START exit |
 | Send | B = dit, A = dah (reversible), SELECT clear, START exit |
 | Settings | ▲ ▼ choose, ◀ ▶ change, START or B done |
 | Operators | ▲ ▼ choose, A use or create, SELECT twice to erase, START or B back |
@@ -85,8 +94,9 @@ The tune is original and is written as code:
 
 ## Known limitations
 
-- **Multiple choice only.** There are no copy drills for groups, words or
-  callsigns yet.
+- **Random groups only.** The drills use random groups from the Koch set;
+  there are no words or callsigns yet.
+- **Drill scores are not saved.** They count the current session only.
 - **External keys are untested.** The ROM has code for a straight key or a
   paddle adapter on the link port, but the hardware has never been built.
   [docs/external-keys.md](docs/external-keys.md) describes the design.
@@ -152,10 +162,11 @@ tools/        smoke test, screenshot maker, graphics and tune generators
 ## Roadmap
 
 - [x] Operator profiles saved to battery RAM
+- [x] Copy drill: groups of characters from the Koch set
+- [x] Send-back mode: hear a group, key it back, get scored
+- [ ] Words, callsigns and Q-codes in the drills
 - [ ] QSO practice, using the operator's callsign as "my call"
 - [ ] Per-character error stats, and extra practice on weak characters
-- [ ] Copy drills: five-character groups, callsigns, Q-codes
-- [ ] Send-back mode: hear a character, key it back, get scored
 - [ ] Link-port straight key, tested on hardware
 - [ ] Paddle adapter firmware, and keying a real rig through it
 
