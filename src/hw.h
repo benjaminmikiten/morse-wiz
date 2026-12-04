@@ -3,15 +3,10 @@
 
 #include <stdint.h>
 #include "core/timing.h"
+#include "core/keys.h" /* KEYMODE_*, INPUT_* */
 
 /* What the 1 kHz timer interrupt is doing. */
 enum { HW_MODE_IDLE, HW_MODE_PLAYBACK, HW_MODE_KEYING, HW_MODE_MUSIC };
-
-/* How key inputs become tone. */
-enum { KEYMODE_IAMBIC_A, KEYMODE_IAMBIC_B, KEYMODE_STRAIGHT, KEYMODE_COUNT };
-
-/* Where key inputs come from (see docs/external-keys.md). */
-enum { INPUT_BUTTONS, INPUT_LINK_STRAIGHT, INPUT_LINK_ADAPTER, INPUT_COUNT };
 
 /* Joypad state as sampled by the ISR. The main loop must read this instead
  * of calling joypad() itself (both touching P1 at once corrupts reads). */

@@ -8,6 +8,8 @@
 #include "iambic.h"
 #include "decoder.h"
 #include "koch.h"
+#include "keys.h"
+#include "profile.h"
 
 static int failures = 0;
 
@@ -375,6 +377,85 @@ static void test_koch(void)
     }
 }
 
+static void test_profile(void)
+{
+    profile_t p, q;
+    uint8_t slot[PROFILE_SIZE];
+    char name[16];
+    int i;
+
+    /* names: trimmed, illegal characters dropped, at most 8 long */
+    strcpy(name, "  W3WIZ ");
+    CHECK(profile_clean_name(name) == 5);
+    CHECK_STR(name, "W3WIZ");
+    strcpy(name, "w3?WIZ");
+    CHECK(profile_clean_name(name) == 4);
+    CHECK_STR(name, "3WIZ");
+    strcpy(name, "BEN M");
+    CHECK(profile_clean_name(name) == 5);
+    CHECK_STR(name, "BEN M");
+    strcpy(name, "VE3/W3WIZ/P");
+    CHECK(profile_clean_name(name) == 8);
+    CHECK_STR(name, "VE3/W3WI");
+    strcpy(name, "    ");
+    CHECK(profile_clean_name(name) == 0);
+
+    /* round trip */
+    profile_defaults(&p);
+    CHECK(p.wpm == 15 && p.char_wpm == 20 && p.tone_hz == 700);
+    CHECK(p.keymode == KEYMODE_IAMBIC_B && p.koch_level == KOCH_MIN);
+    strcpy(p.name, "W3WIZ");
+    p.wpm = 18;
+    p.char_wpm = 25;
+    p.tone_hz = 850;
+    p.keymode = KEYMODE_STRAIGHT;
+    p.reverse = 1;
+    p.input = INPUT_LINK_STRAIGHT;
+    p.koch_level = 17;
+    profile_pack(&p, slot);
+    memset(&q, 0xEE, sizeof q);
+    CHECK(profile_unpack(&q, slot) == 1);
+    CHECK_STR(q.name, "W3WIZ");
+    CHECK(q.wpm == 18 && q.char_wpm == 25 && q.tone_hz == 850);
+    CHECK(q.keymode == KEYMODE_STRAIGHT && q.reverse == 1);
+    CHECK(q.input == INPUT_LINK_STRAIGHT && q.koch_level == 17);
+
+    /* a full-length name has no terminator in the slot */
+    strcpy(p.name, "ABCDEFGH");
+    profile_pack(&p, slot);
+    CHECK(profile_unpack(&q, slot) == 1);
+    CHECK_STR(q.name, "ABCDEFGH");
+
+    /* blank cartridge RAM (all 0x00 or all 0xFF) is not a profile */
+    memset(slot, 0x00, sizeof slot);
+    CHECK(profile_unpack(&q, slot) == 0);
+    memset(slot, 0xFF, sizeof slot);
+    CHECK(profile_unpack(&q, slot) == 0);
+    CHECK_STR(q.name, "ABCDEFGH"); /* untouched on failure */
+
+    /* any single damaged byte is caught */
+    profile_pack(&p, slot);
+    for (i = 0; i < PROFILE_SIZE; i++) {
+        slot[i] ^= 0x10;
+        CHECK(profile_unpack(&q, slot) == 0);
+        slot[i] ^= 0x10;
+    }
+    CHECK(profile_unpack(&q, slot) == 1);
+
+    /* out-of-range settings that still check out are clamped */
+    p.wpm = 99;
+    p.char_wpm = 3;
+    p.tone_hz = 5000;
+    p.keymode = 9;
+    p.input = 9;
+    p.koch_level = 200;
+    profile_pack(&p, slot);
+    CHECK(profile_unpack(&q, slot) == 1);
+    CHECK(q.wpm == WPM_MAX && q.char_wpm == WPM_MAX && q.tone_hz == 1000);
+    CHECK(q.keymode == KEYMODE_IAMBIC_B && q.input == INPUT_BUTTONS);
+    CHECK(q.koch_level == koch_max());
+}
+
 int main(void)
 {
     test_morse();
@@ -386,6 +467,7 @@ int main(void)
     test_decoder_glitch_and_unknown();
     test_iambic();
     test_koch();
+    test_profile();
 
     if (failures) {
         printf("%d failure(s)\n", failures);
